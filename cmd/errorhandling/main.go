@@ -9,25 +9,25 @@ import (
 func main() {
 	var err error
 	// Example 1: Nothing special just a standard form of error handling
-	err = ErrProducer()
+	err = FailingTask()
 	if err != nil {
 		log.Printf("Standard error: %s\n", err.Error())
 	}
 
 	// Example 2: Bubbling up an error
-	err = ErrBubbler()
+	err = DependsOnFailingTask()
 	if err != nil {
 		log.Printf("Bubbled error: %s\n", err.Error())
 	}
 
 	// Example 3: Wrapping an error
-	err = ErrWrapper()
+	err = WrapsFailingTask()
 	if err != nil {
 		log.Printf("Wrapped error: %s\n", err.Error())
 	}
 
 	// Example 4: Joining errors
-	err = ErrJoiner()
+	err = JoinsFailingTask()
 	if err != nil {
 		log.Printf("Joined error: %s\n", err.Error())
 	}
@@ -39,7 +39,7 @@ func main() {
 	}
 
 	// Example 6: Matching sentinel errors
-	err = ErrSentinel()
+	err = FailingSentinelTask()
 	if err != nil {
 		if errors.Is(err, ErrSomeSentinel) {
 			log.Printf("Matched on Some Sentinel Error: %s\n", err.Error())
@@ -50,42 +50,32 @@ func main() {
 		}
 	}
 
-	// Example 7: Matching on dynamic errors
-	err = ErrDynamic("Kevin")
-	if err != nil {
-		if errors.Is(err, ErrCustom{Name: "Kevin"}) {
-			log.Printf("Matched custom error: %s", err.Error())
-		}
-
-		var customErr ErrCustom
-		if errors.As(err, &customErr) {
-			log.Printf("Was a custom error and now we have direct access to the name: %s", customErr.Name)
-		}
-	}
+	// Example 7: in main_test.go
+	// Example 8: in main_test.go
 }
 
-func ErrProducer() error {
+func FailingTask() error {
 	return fmt.Errorf("some new error")
 }
 
-func ErrBubbler() error {
-	if err := ErrProducer(); err != nil {
+func DependsOnFailingTask() error {
+	if err := FailingTask(); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func ErrWrapper() error {
-	if err := ErrProducer(); err != nil {
+func WrapsFailingTask() error {
+	if err := FailingTask(); err != nil {
 		return fmt.Errorf("some extra information: %w", err)
 	}
 
 	return nil
 }
 
-func ErrJoiner() error {
-	if err := ErrProducer(); err != nil {
+func JoinsFailingTask() error {
+	if err := FailingTask(); err != nil {
 		return errors.Join(fmt.Errorf("some other error"), err)
 	}
 
@@ -93,18 +83,36 @@ func ErrJoiner() error {
 }
 
 func ErrWrapperArgNotRecommended(arg string) error {
-	if err := ErrProducer(); err != nil {
+	if err := FailingTask(); err != nil {
 		return fmt.Errorf("some extra information (%s): %w", arg, err)
 	}
 
 	return nil
 }
 
-func ErrSentinel() error {
+func FailingSentinelTask() error {
 	return ErrSomeSentinel
 }
 
-func ErrDynamic(name string) error {
-	err := ErrCustom{Name: name}
+func Authenticate(username, password string) (bool, error) {
+	if username == "admin" {
+		if password == "password" {
+			return true, nil
+		} else {
+			return false, ErrIncorrectPassword{Username: username}
+		}
+	} else {
+		return false, ErrNoRows{Query: "some sql query that had no rows"}
+	}
+}
+
+func MultipleErrorsInChain() error {
+	var err error = FailingTask()
+	err = errors.Join(err, FailingSentinelTask())
+	_, aerr := Authenticate("admin", "wrong_password")
+	if aerr != nil {
+		err = errors.Join(err, aerr)
+	}
+
 	return err
 }
