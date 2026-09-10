@@ -11,7 +11,7 @@ func main() {
 	// Example 1: Nothing special just a standard form of error handling
 	err = FailingTask()
 	if err != nil {
-		log.Printf("Standard error: %s\n", err.Error())
+		log.Printf("Standard error: %v", err)
 	}
 
 	// Example 2: Bubbling up an error
@@ -55,7 +55,7 @@ func main() {
 }
 
 func FailingTask() error {
-	return fmt.Errorf("some new error")
+	return errors.New("some new error")
 }
 
 func DependsOnFailingTask() error {
@@ -107,12 +107,22 @@ func Authenticate(username, password string) (bool, error) {
 }
 
 func MultipleErrorsInChain() error {
-	var err error = FailingTask()
-	err = errors.Join(err, FailingSentinelTask())
-	_, aerr := Authenticate("admin", "wrong_password")
-	if aerr != nil {
-		err = errors.Join(err, aerr)
+	var errs []error
+	err := FailingTask()
+	if err != nil {
+		// We received an error but it is safe to continue
+		// so we add it to our list of errors and continue
+		errs = append(errs, err)
 	}
 
-	return err
+	err = errors.Join(err, FailingSentinelTask())
+	if err != nil {
+		errs = append(errs, err)
+	}
+	_, err = Authenticate("admin", "wrong_password")
+	if err != nil {
+		errs = append(errs, err)
+	}
+
+	return errors.Join(errs...)
 }
